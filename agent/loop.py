@@ -45,7 +45,7 @@ class AgentResult:
     trace: list = field(default_factory=list)
 
 
-def run_agent(task: str, client=None, verbose: bool = True) -> AgentResult:
+def run_agent(task: str, client=None, verbose: bool = False) -> AgentResult:
     # Reads ANTHROPIC_API_KEY. The SDK retries connection errors and 429/5xx itself; 4 retries
     # with backoff ride out a short network blip before the worker falls back to 'agent_error'.
     client = client or Anthropic(max_retries=4)

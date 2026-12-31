@@ -35,6 +35,22 @@ PATTERNS: list[tuple[str, re.Pattern]] = [
 ]
 
 SECRET_ENV_NAME = re.compile(r"(?i)(secret|token|key|password|passwd|credential|cookie|session)")
+SECRET_KEY = (r"password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization")
+# key: "value", key = 'value', and the same with escaped quotes (JSON printed inside a string).
+# Four characters or more, like secret_value below, so 'Unexpected token: "<"' stays readable.
+# A backslash can match one way only: CI logs are untrusted, and a pattern with two ways to match
+# the same text can be made to run for hours by one crafted line.
+QUOTED_SECRET = re.compile(
+    rf"""(?i)(?P<prefix>(?:{SECRET_KEY})[A-Za-z0-9_]*(?:\\?["'])?\s*[:=]\s*)"""
+    r"""(?P<quote>\\?["'])(?P<value>(?:(?!(?P=quote))(?:\\.|[^\\\n])){4,})(?P=quote)"""
+)
+CLI_SECRET = re.compile(rf"(?i)(?P<prefix>--(?:{SECRET_KEY})[A-Za-z0-9_-]*(?:=|\s+))(?P<value>[^\s]+)")
+CLI_QUOTED_SECRET = re.compile(
+    rf'''(?i)(?P<prefix>--(?:{SECRET_KEY})[A-Za-z0-9_-]*(?:=|\s+))'''
+    r'''(?P<quote>["'])(?P<value>(?:(?!(?P=quote))(?:\\.|[^\\\n]))+)(?P=quote)'''
+)
+COMMON_DIAGNOSTICS = {"expired", "incorrect", "invalid", "failed", "missing", "required", "unset", "none", "null",
+                     "undefined", "wrong", "denied", "empty", "unknown"}
 
 
 def _known_secret_values() -> list[str]:
@@ -45,18 +61,34 @@ def _known_secret_values() -> list[str]:
     return sorted(values, key=len, reverse=True)  # longest first, so substrings don't win
 
 
+def _replace_quoted(m: re.Match) -> str:
+    if m.group("prefix").rstrip().endswith(":") and m.group("value").lower() in COMMON_DIAGNOSTICS:
+        return m.group(0)  # password: "incorrect" is a diagnosis, not a secret
+    return f"{m.group('prefix')}{m.group('quote')}[REDACTED:secret_value]{m.group('quote')}"
+
+
 def redact(text: str | None) -> str | None:
     if not text:
         return text
     for value in _known_secret_values():
         text = text.replace(value, "[REDACTED:known_secret]")
+    text = QUOTED_SECRET.sub(_replace_quoted, text)
     for kind, pattern in PATTERNS:
         if kind == "auth_header":
             text = pattern.sub(lambda m: f"{m.group(1)}[REDACTED:{kind}]", text)
         elif kind == "secret_value":
-            text = pattern.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}[REDACTED:{kind}]", text)
+            def replace_secret(match):
+                value = match.group(4)
+                if value.startswith("[REDACTED:"):  # already handled by QUOTED_SECRET
+                    return match.group(0)
+                if match.group(2).strip() == ":" and value.lower() in COMMON_DIAGNOSTICS:
+                    return match.group(0)
+                return f"{match.group(1)}{match.group(2)}{match.group(3)}[REDACTED:{kind}]"
+            text = pattern.sub(replace_secret, text)
         else:
             text = pattern.sub(f"[REDACTED:{kind}]", text)
+    text = CLI_QUOTED_SECRET.sub(lambda m: f"{m.group('prefix')}{m.group('quote')}[REDACTED:secret_value]{m.group('quote')}", text)
+    text = CLI_SECRET.sub(lambda m: f"{m.group('prefix')}[REDACTED:secret_value]", text)
     return text
 
 

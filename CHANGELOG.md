@@ -3,6 +3,14 @@
 Versions of the watcher. The decision-log schema has its own changelog in
 [research/CHANGELOG.md](research/CHANGELOG.md).
 
+## 0.9.1, 31 December 2026: security fixes
+
+- Expanded best-effort secret redaction for structured values, authorization fields and CLI flags; redact tool results and agent task context before model use, and redact worker output.
+- Accept Telegram updates only from the configured private chat user; the doctor rejects group chat IDs.
+- Restrict SSM parameter reads to the watcher prefix and require the matching SSM parameter ARN encryption context for KMS decryption.
+- The doctor says when the proxy has no repo list, instead of a vague 403, and `Contents: read` is no longer asked for.
+- Clarified that redacted CI logs and memory notes are sent to Anthropic and that redaction can miss secrets.
+
 ## 0.9.0, 31 December 2026: Stage 7, open-source release
 
 - `watcher.yaml` for every setting that is not a secret, with the autonomy policy; checked at start.

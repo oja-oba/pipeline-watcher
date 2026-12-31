@@ -59,6 +59,7 @@ def tap(outbox_id, choice, seconds_after=90, update_id=1):
     at = NOW + timedelta(seconds=seconds_after)
     return {"update_id": update_id, "callback_query": {
         "id": f"cb{update_id}", "data": f"d:{outbox_id}:{choice}",
+        "from": {"id": int(CHAT)},
         "message": {"message_id": 555, "chat": {"id": int(CHAT)}}}}, at
 
 
@@ -127,6 +128,21 @@ def test_taps_from_another_chat_are_dropped(tg):
     assert db.get_state(approvals.OFFSET_KEY) == "2"  # still consumed, so it is not fetched again
 
 
+def test_tap_from_another_user_in_configured_chat_is_dropped(tg):
+    msg, _ = deliver(RETRY)
+    update, at = tap(msg["id"], "approve")
+    update["callback_query"]["from"]["id"] = 999
+    assert approvals.poll(getter=lambda offset: [update], now=at) == 0
+
+
+def test_group_chat_tap_is_dropped_even_when_group_id_is_configured(tg, monkeypatch):
+    monkeypatch.setattr(telegram, "chat_id", lambda: "-123456")
+    update = {"update_id": 1, "callback_query": {"id": "cb", "data": "d:1:approve",
+                "from": {"id": 424242}, "message": {"message_id": 555,
+                "chat": {"id": -123456, "type": "group"}}}}
+    assert approvals.poll(getter=lambda offset: [update], now=NOW) == 0
+
+
 def test_same_update_twice_is_one_event(tg):
     msg, _ = deliver(RETRY)
     update, at = tap(msg["id"], "approve")
@@ -146,11 +162,11 @@ def test_forged_button_data_is_refused(tg):
 def test_nothing_stored_about_who_tapped(tg):
     msg, _ = deliver(RETRY)
     update, at = tap(msg["id"], "approve")
-    update["callback_query"]["from"] = {"id": 123, "first_name": "Ada", "username": "ada_l"}
+    update["callback_query"]["from"] = {"id": int(CHAT), "first_name": "Ada", "username": "ada_l"}
     approvals.poll(getter=lambda offset: [update], now=at)
     with db.connect() as conn:
         payload = conn.execute("SELECT payload FROM events WHERE source='telegram'").fetchone()[0]
-    assert "Ada" not in payload and "ada_l" not in payload and "123" not in payload
+    assert "Ada" not in payload and "ada_l" not in payload and str(int(CHAT)) not in payload
 
 
 # ---------- replies ----------
@@ -158,7 +174,8 @@ def test_nothing_stored_about_who_tapped(tg):
 def test_reason_reply_writes_annotated(tg):
     msg, _ = deliver(RETRY)
     update, at = tap(msg["id"], "reject", update_id=1)
-    reason = {"update_id": 2, "message": {"chat": {"id": int(CHAT)}, "text": "/reason it's the payment sandbox",
+    reason = {"update_id": 2, "message": {"chat": {"id": int(CHAT)}, "from": {"id": int(CHAT)},
+                                          "text": "/reason it's the payment sandbox",
                                           "reply_to_message": {"message_id": msg["message_id"]}}}
     poll_and_handle([update, reason], at)
     (rec,) = records(tg_dir(), "annotated")
@@ -167,14 +184,24 @@ def test_reason_reply_writes_annotated(tg):
 
 
 def test_reason_without_reply_explains_how(tg):
-    msg = {"update_id": 1, "message": {"chat": {"id": int(CHAT)}, "text": "/reason because"}}
+    msg = {"update_id": 1, "message": {"chat": {"id": int(CHAT)}, "from": {"id": int(CHAT)},
+                                         "text": "/reason because"}}
     poll_and_handle([msg], NOW)
     assert records(tg_dir(), "annotated") == [] and "reply to the alert" in tg["sent"][-1]
 
 
 def test_other_messages_get_help(tg):
-    poll_and_handle([{"update_id": 1, "message": {"chat": {"id": int(CHAT)}, "text": "hi"}}], NOW)
+    poll_and_handle([{"update_id": 1, "message": {"chat": {"id": int(CHAT)}, "from": {"id": int(CHAT)},
+                                                      "text": "hi"}}], NOW)
     assert tg["sent"][-1] == approvals.HELP
+
+
+def test_reason_from_another_user_is_dropped(tg):
+    msg, _ = deliver(RETRY)
+    reason = {"update_id": 1, "message": {"chat": {"id": int(CHAT)}, "from": {"id": 999},
+            "text": "/reason forged", "reply_to_message": {"message_id": msg["message_id"]}}}
+    assert approvals.poll(getter=lambda offset: [reason], now=NOW) == 0
+    assert records(tg_dir(), "annotated") == []
 
 
 # ---------- no response ----------

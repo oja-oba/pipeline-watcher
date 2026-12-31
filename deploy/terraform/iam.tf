@@ -31,6 +31,20 @@ data "aws_iam_policy_document" "host" {
     ]
   }
   statement {
+    sid    = "DenySsmParameterReadsOutsideWatcherPrefix"
+    effect = "Deny"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+      "ssm:GetParametersByPath",
+      "ssm:GetParameterHistory",
+    ]
+    not_resources = [
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.me.account_id}:parameter${var.ssm_prefix}",
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.me.account_id}:parameter${var.ssm_prefix}/*",
+    ]
+  }
+  statement {
     sid       = "DecryptWithTheSsmKey"
     actions   = ["kms:Decrypt"]
     resources = ["*"]
@@ -38,6 +52,14 @@ data "aws_iam_policy_document" "host" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["ssm.${var.region}.amazonaws.com"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:PARAMETER_ARN"
+      values = [
+        "arn:aws:ssm:${var.region}:${data.aws_caller_identity.me.account_id}:parameter${var.ssm_prefix}",
+        "arn:aws:ssm:${var.region}:${data.aws_caller_identity.me.account_id}:parameter${var.ssm_prefix}/*",
+      ]
     }
   }
   statement {
