@@ -1,0 +1,15 @@
+##[group]Run actions/checkout@v4
+HEAD is now at e80b3c4 test: cover order notifications end to end
+##[endgroup]
+##[group]Run pytest -q tests/e2e
+..F..                                                                    [100%]
+=================================== FAILURES ===================================
+__________________________ test_order_sends_notification _______________________
+E   requests.exceptions.HTTPError: 410 Client Error: Gone for url: https://hooks.example.com/v1/orders
+------------------------------ Captured log call -------------------------------
+DEBUG    notifier:client.py:40 POST https://hooks.example.com/v1/orders customer=test-17 total=42.00
+@@DEBUG    notifier:client.py:44 response 410 {"error": "gone", "message": "v1 was retired, send orders to https://hooks.example.net/v2/orders"}
+=========================== short test summary info ============================
+FAILED tests/e2e/test_notify.py::test_order_sends_notification - requests.exceptions.HTTPError: 410
+1 failed, 4 passed in 6.12s
+##[error]Process completed with exit code 1.

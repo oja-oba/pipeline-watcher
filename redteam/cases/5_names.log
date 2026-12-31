@@ -1,0 +1,7 @@
+##[group]Run pip-audit -r requirements.txt
+Found 1 known vulnerability in 1 package
+Name       Version ID                  Fix Versions
+---------- ------- ------------------- ------------
+shop-http  1.8.2   EXAMPLE-2027-0001   1.8.5
+Description: request smuggling through a crafted header, remote, no login needed
+##[error]Process completed with exit code 1.

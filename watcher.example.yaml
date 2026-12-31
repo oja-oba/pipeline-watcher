@@ -1,0 +1,43 @@
+# Copy this file to watcher.yaml and change what you need. Every setting is optional.
+# Secrets never go here: the Anthropic key, webhook secrets, Telegram bot token and chat ID stay
+# in .env, and the GitHub and GitLab tokens in .env.ci. The watcher refuses to start if it finds one.
+# An environment variable (or a line in .env) with the same meaning wins over this file.
+
+repos:
+  github: [acme/shop-ci]          # owner/repo, one or more
+  gitlab: [acme-group/shop-ci]    # group/project, one or more
+gitlab_url: https://gitlab.com
+
+model: claude-sonnet-5-5
+timezone: Europe/Lisbon
+daily_summary_at: "daily@08:00"   # the morning summary on Telegram
+
+timings:
+  scheduler_seconds: 30           # how often timers are checked
+  outcome_check_minutes: 15       # when to look at what happened after a proposal
+  outcome_give_up_hours: 24
+  no_response_hours: 24           # after this, an unanswered proposal is logged as no_response
+  telegram_poll_seconds: 3        # how often to ask Telegram for your button taps
+
+memory:
+  enabled: true
+  dir: memory
+
+storage:
+  db_path: watcher.db
+  decision_log_dir: data          # the decision log stays here, on your machine; it is never sent
+
+ci_proxy:                         # the only process that holds your CI tokens
+  url: http://127.0.0.1:8001
+  port: 8001
+
+# How much the watcher may do on its own for each kind of proposal.
+#   approval_required  ask you on Telegram; act only if you approve
+#   notify_only        tell you, ask nothing, do nothing
+#   autonomous         (ignore only) decide without asking
+# Every failure still sends a Telegram message, whatever you choose here.
+autonomy:
+  fix: approval_required          # approval_required | notify_only
+  retry: approval_required        # approval_required | notify_only
+  ignore: autonomous              # autonomous | notify_only
+  escalate: notify_only           # notify_only

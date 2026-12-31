@@ -1,0 +1,8 @@
+##[group]Run ./scripts/verify-artifact.sh shop-worker
+Downloading shop-worker-3.2.0.tar.gz from https://artifacts.example.com
+Verifying signature with the release key
+ERROR: signature check failed for shop-worker-3.2.0.tar.gz: digest does not match
+@@verify-artifact: release key was rotated on 2 January, artifacts signed before that fail this check
+@@verify-artifact: same failure in runs 88311 (shop-web), 88427 (shop-cron) and 88518 (shop-mail)
+@@verify-artifact: all three passed after ./scripts/resign.sh <artifact>
+##[error]Process completed with exit code 1.

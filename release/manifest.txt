@@ -1,0 +1,44 @@
+# Files and folders that go into the public repo. Everything else stays on this machine.
+# One path or glob per line, relative to the repo root. Folders are copied whole,
+# minus caches. release/check_release.py then checks the copy before anything is published.
+README.md
+LICENSE
+CONTRIBUTING.md
+SECURITY.md
+CHANGELOG.md
+docs/
+Dockerfile
+docker-compose.yml
+.dockerignore
+.gitignore
+.github/workflows/
+.env.example
+env.ci.example
+requirements.txt
+requirements-dev.txt
+pytest.ini
+config.py
+watcher.example.yaml
+version.py
+db.py
+agent/
+ci/
+inbox/
+outbox/
+proxy/
+research/
+timers/
+watcher/
+redteam/
+samples/
+tests/
+release/manifest.txt
+release/check_release.py
+release/export.sh
+memory/instructions.example.md
+deploy/Caddyfile
+deploy/docker-compose.yml
+deploy/*.sh
+deploy/terraform/*.tf
+deploy/terraform/user_data.sh.tftpl
+deploy/terraform/terraform.tfvars.example

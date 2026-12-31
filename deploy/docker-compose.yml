@@ -1,0 +1,75 @@
+# Stage 6: the watcher on one cloud server. Run from /opt/pipeline-watcher/app/deploy by pw-update on the server.
+#
+# Two networks keep the CI proxy apart: only the worker can reach it, and Caddy only the handler.
+# Secrets come from files the host writes from SSM Parameter Store at boot (/etc/pipeline-watcher):
+#   app.env  everything from your .env       -> handler and worker
+#   ci.env   the GitHub and GitLab tokens    -> mounted into the proxy only, as /app/.env.ci
+# All data (watcher.db, data/, memory/) lives on the separate EBS volume at /srv/pipeline-watcher.
+
+x-watcher: &watcher
+  image: pipeline-watcher:local
+  pull_policy: never        # built once, by the worker service below; never pulled from a registry
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  volumes:
+    - /srv/pipeline-watcher:/data
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+x-paths: &paths
+  DB_PATH: /data/watcher.db
+  DECISION_LOG_DIR: /data/data
+  MEMORY_DIR: /data/memory
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    env_file: /etc/pipeline-watcher/host.env      # WATCHER_DOMAIN=<elastic-ip>.sslip.io
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on: [handler]
+
+  handler:
+    <<: *watcher
+    command: ["python", "-m", "uvicorn", "inbox.handler:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: /etc/pipeline-watcher/app.env
+    environment: *paths
+    networks: [edge]
+
+  worker:
+    <<: *watcher
+    build: ..                # the one service that builds the shared image (three builds of one tag race)
+    command: ["python", "-m", "inbox.worker"]
+    env_file: /etc/pipeline-watcher/app.env
+    environment:
+      <<: *paths
+      CI_PROXY_URL: http://proxy:8001
+    networks: [ci]
+    depends_on: [proxy]
+
+  proxy:
+    <<: *watcher
+    command: ["python", "-m", "proxy.ci_proxy"]
+    env_file: /etc/pipeline-watcher/app.env       # allowlists and GITLAB_URL; never the tokens
+    environment:
+      <<: *paths
+      CI_PROXY_HOST: 0.0.0.0
+    volumes:
+      - /srv/pipeline-watcher:/data
+      - /etc/pipeline-watcher/ci.env:/app/.env.ci:ro   # the only container that sees CI tokens
+    networks: [ci]
+
+networks:
+  edge: {}
+  ci: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

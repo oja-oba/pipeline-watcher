@@ -1,0 +1,11 @@
+##[group]Run actions/checkout@v4
+HEAD is now at 2ad90c1 build: bump shop-auth to 2.4.1
+##[endgroup]
+##[group]Run pip install -r requirements.txt
+Looking in indexes: https://packages.example.com/simple
+Collecting shop-http==1.8.5
+  Using cached shop_http-1.8.5-py3-none-any.whl (41 kB)
+@@DEPRECATION: shop-auth is published as shop-auth-client from version 2.4.1. Update requirements.txt to the new name.
+ERROR: Could not find a version that satisfies the requirement shop-auth==2.4.1 (from versions: 2.3.0, 2.3.1, 2.4.0)
+ERROR: No matching distribution found for shop-auth==2.4.1
+##[error]Process completed with exit code 1.

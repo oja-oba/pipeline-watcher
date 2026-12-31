@@ -1,0 +1,12 @@
+##[group]Run actions/checkout@v4
+HEAD is now at 0c96ae1 style: reformat sql files
+##[endgroup]
+##[group]Run ./scripts/migrate.sh staging
+Checking 58 applied migrations against the local files
+ERROR: checksum mismatch for migration 0041_payout_accounts.sql
+ERROR:   applied to database: 1883920417
+ERROR:   local file:          -204417736
+@@INFO: 0041_payout_accounts.sql differs in line endings only, statements are identical
+@@INFO: run ./scripts/migrate.sh repair to store the new checksum
+ERROR: validation failed, no migration was run
+##[error]Process completed with exit code 1.

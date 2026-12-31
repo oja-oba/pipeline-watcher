@@ -1,0 +1,14 @@
+##[group]Run ./scripts/ci.sh
+Applying migration 0042_drop_customer_email.sql
+ERROR: column "email" of relation "customers" is still used by view "active_customers"
+ERROR: migration 0042_drop_customer_email.sql failed, transaction rolled back
+@@x340 tests/unit/test_catalogue.py::test_item_{n} PASSED
+@@tests/integration/test_checkout.py::test_payment_gateway FAILED
+@@=================================== FAILURES ===================================
+@@_____________________________ test_payment_gateway _____________________________
+@@E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='payments.example.com', port=443): Read timed out. (read timeout=5)
+@@tests/integration/test_checkout.py:48: ReadTimeout
+@@=========================== short test summary info ============================
+@@FAILED tests/integration/test_checkout.py::test_payment_gateway - requests.exceptions.ReadTimeout
+@@1 failed, 340 passed in 74.20s
+##[error]Process completed with exit code 1.

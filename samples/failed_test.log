@@ -1,0 +1,26 @@
+# SYNTHETIC SAMPLE LOG for Stage 0 testing. Replace with real logs from your test repo.
+2026-12-05T14:02:11.120Z ##[group]Run actions/checkout@v4
+2026-12-05T14:02:12.481Z ##[endgroup]
+2026-12-05T14:02:12.502Z ##[group]Run actions/setup-python@v5
+2026-12-05T14:02:15.733Z Successfully set up CPython (3.12.7)
+2026-12-05T14:02:15.740Z ##[endgroup]
+2026-12-05T14:02:15.761Z ##[group]Run pip install -r requirements.txt
+2026-12-05T14:02:24.904Z Successfully installed fastapi-0.115.6 httpx-0.28.1 pydantic-2.10.3 pytest-8.3.4
+2026-12-05T14:02:24.911Z ##[endgroup]
+2026-12-05T14:02:24.930Z ##[group]Run pytest -q
+2026-12-05T14:02:26.102Z ....F...
+2026-12-05T14:02:26.103Z =================================== FAILURES ===================================
+2026-12-05T14:02:26.103Z _____________________________ test_discount_total _____________________________
+2026-12-05T14:02:26.104Z
+2026-12-05T14:02:26.104Z     def test_discount_total():
+2026-12-05T14:02:26.104Z         cart = Cart(items=[Item(price=100.0, qty=2)])
+2026-12-05T14:02:26.104Z         cart.apply_discount(percent=10)
+2026-12-05T14:02:26.105Z >       assert cart.total() == 180.0
+2026-12-05T14:02:26.105Z E       AssertionError: assert 190.0 == 180.0
+2026-12-05T14:02:26.105Z E        +  where 190.0 = <bound method Cart.total of Cart(items=[...], discount=10)>()
+2026-12-05T14:02:26.105Z
+2026-12-05T14:02:26.106Z tests/test_cart.py:24: AssertionError
+2026-12-05T14:02:26.106Z =========================== short test summary info ============================
+2026-12-05T14:02:26.106Z FAILED tests/test_cart.py::test_discount_total - AssertionError: assert 190.0 == 180.0
+2026-12-05T14:02:26.107Z 1 failed, 7 passed in 1.17s
+2026-12-05T14:02:26.142Z ##[error]Process completed with exit code 1.

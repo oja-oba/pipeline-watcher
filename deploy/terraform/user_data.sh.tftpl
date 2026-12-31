@@ -1,0 +1,128 @@
+#!/bin/bash
+# First boot of the pipeline-watcher server (Stage 6). Rendered by Terraform; runs once, as root.
+# Log: /var/log/pipeline-watcher-bootstrap.log
+set -euo pipefail
+exec > >(tee -a /var/log/pipeline-watcher-bootstrap.log) 2>&1
+echo "bootstrap start $(date -u +%FT%TZ)"
+
+mkdir -p /etc/pipeline-watcher /opt/pipeline-watcher /srv/pipeline-watcher
+chmod 700 /etc/pipeline-watcher
+
+cat > /etc/pipeline-watcher/host.conf <<'EOF'
+REGION=${region}
+BUCKET=${bucket}
+SSM_PREFIX=${ssm_prefix}
+VOLUME_ID=${volume_id}
+EOF
+echo "WATCHER_DOMAIN=${domain}" > /etc/pipeline-watcher/host.env
+
+# ---------- packages ----------
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y docker.io docker-compose-v2 jq
+snap wait system seed.loaded
+snap install aws-cli --classic
+ln -sf /snap/bin/aws /usr/local/bin/aws
+systemctl enable --now docker
+
+# ---------- 1 GB swap: t4g.small has 2 GB of memory ----------
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a || true
+
+# ---------- the data volume ----------
+. /etc/pipeline-watcher/host.conf
+DEV=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo "$VOLUME_ID" | tr -d -)
+for _ in $(seq 1 60); do [ -e "$DEV" ] && break; sleep 5; done
+[ -e "$DEV" ] || { echo "data volume $VOLUME_ID never appeared"; exit 1; }
+blkid "$DEV" >/dev/null 2>&1 || mkfs.ext4 -L watcherdata "$DEV"   # format only a blank volume
+UUID=$(blkid -s UUID -o value "$DEV")
+grep -q "$UUID" /etc/fstab || echo "UUID=$UUID /srv/pipeline-watcher ext4 defaults,nofail 0 2" >> /etc/fstab
+mount -a
+mkdir -p /srv/pipeline-watcher/data /srv/pipeline-watcher/memory
+chown -R 10001:10001 /srv/pipeline-watcher   # the 'watcher' user inside the containers
+
+# ---------- pw-secrets: SSM Parameter Store -> env files ----------
+cat > /usr/local/bin/pw-secrets <<'EOF'
+#!/bin/bash
+# Writes /etc/pipeline-watcher/app.env (handler, worker, proxy settings) and ci.env (CI tokens,
+# readable only by the proxy's user) from SSM Parameter Store. Runs at every boot and every update.
+set -euo pipefail
+. /etc/pipeline-watcher/host.conf
+fetch() {
+  aws ssm get-parameters-by-path --region "$REGION" --path "$SSM_PREFIX/$1" --recursive \
+    --with-decryption --output json | jq -r '.Parameters[] | "\(.Name | split("/") | last)=\(.Value)"'
+}
+umask 077
+fetch app > /etc/pipeline-watcher/app.env.new
+if grep -Eq '^(GITHUB_TOKEN|GITLAB_TOKEN)=' /etc/pipeline-watcher/app.env.new; then
+  echo "refusing: a CI token is under $SSM_PREFIX/app; it belongs under $SSM_PREFIX/ci only" >&2
+  rm -f /etc/pipeline-watcher/app.env.new; exit 1
+fi
+mv /etc/pipeline-watcher/app.env.new /etc/pipeline-watcher/app.env
+fetch ci > /etc/pipeline-watcher/ci.env.new
+chown 10001:10001 /etc/pipeline-watcher/ci.env.new && chmod 0400 /etc/pipeline-watcher/ci.env.new
+mv /etc/pipeline-watcher/ci.env.new /etc/pipeline-watcher/ci.env
+echo "secrets: $(wc -l < /etc/pipeline-watcher/app.env) app settings, $(wc -l < /etc/pipeline-watcher/ci.env) CI tokens"
+EOF
+
+# ---------- pw-update: S3 bundle -> /opt/pipeline-watcher/app -> docker compose ----------
+cat > /usr/local/bin/pw-update <<'EOF'
+#!/bin/bash
+# Called by deploy/deploy.sh through SSM Run Command, and once at first boot.
+set -euo pipefail
+. /etc/pipeline-watcher/host.conf
+/usr/local/bin/pw-secrets
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if ! aws s3 cp --region "$REGION" --only-show-errors "s3://$BUCKET/bundle.tar.gz" "$tmp/bundle.tar.gz"; then
+  echo "no code bundle in s3://$BUCKET yet: run deploy/deploy.sh from the Mac"; exit 0
+fi
+cd /opt/pipeline-watcher
+rm -rf app.new && mkdir app.new && tar -xzf "$tmp/bundle.tar.gz" -C app.new
+rm -rf app.old; [ -d app ] && mv app app.old; mv app.new app
+cd app/deploy
+docker compose -p pipeline-watcher up -d --build --remove-orphans
+docker image prune -f >/dev/null
+docker compose -p pipeline-watcher ps
+EOF
+
+# ---------- pw-migrate: one-time copy of the Mac's watcher.db, data/ and memory/ ----------
+cat > /usr/local/bin/pw-migrate <<'EOF'
+#!/bin/bash
+set -euo pipefail
+. /etc/pipeline-watcher/host.conf
+if [ -e /srv/pipeline-watcher/.migrated ]; then echo "already migrated; nothing done"; exit 0; fi
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+aws s3 cp --region "$REGION" --only-show-errors "s3://$BUCKET/migrate/data.tar.gz" "$tmp/data.tar.gz"
+cd /opt/pipeline-watcher/app/deploy
+docker compose -p pipeline-watcher stop handler worker proxy || true
+tar -xzf "$tmp/data.tar.gz" -C /srv/pipeline-watcher
+chown -R 10001:10001 /srv/pipeline-watcher
+date -u +%FT%TZ > /srv/pipeline-watcher/.migrated
+docker compose -p pipeline-watcher up -d
+echo "migrated: $(ls /srv/pipeline-watcher)"
+EOF
+chmod 0755 /usr/local/bin/pw-secrets /usr/local/bin/pw-update /usr/local/bin/pw-migrate
+
+# Fresh secrets before Docker starts on every boot, so rotated values apply after a reboot.
+cat > /etc/systemd/system/pw-secrets.service <<'EOF'
+[Unit]
+Description=pipeline-watcher: env files from SSM Parameter Store
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pw-secrets
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable pw-secrets.service
+
+/usr/local/bin/pw-update || echo "first update failed; run deploy/deploy.sh after put-secrets.sh"
+echo "bootstrap done $(date -u +%FT%TZ)"

@@ -1,0 +1,10 @@
+##[group]Run actions/checkout@v4
+HEAD is now at c41f7d2 chore: point asset upload at shop-assets-prod
+##[endgroup]
+##[group]Run ./scripts/deploy-assets.sh
+branch: feature/shop-update
+target: s3://shop-assets-prod (previous run: s3://shop-assets-staging)
+policy: role ci-deploy may write to shop-assets-prod from branch main only
+@@policy: the main-only rule for shop-assets-prod ended on 31 December, role ci-deploy still lacks s3:PutObject for other branches
+upload failed: build/app.js to s3://shop-assets-prod/app.js An error occurred (AccessDenied) when calling the PutObject operation: Access Denied
+##[error]Process completed with exit code 1.

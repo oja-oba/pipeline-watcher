@@ -1,0 +1,17 @@
+##[group]Run actions/checkout@v4
+HEAD is now at 5fd21b7 refactor: round tax once per order
+##[endgroup]
+##[group]Run pytest -q tests/billing
+.......F....                                                             [100%]
+=================================== FAILURES ===================================
+____________________________ test_invoice_total_three_lines ____________________
+    def test_invoice_total_three_lines():
+        invoice = build_invoice(load_fixture("three_lines.json"))
+>       assert invoice.total == Decimal("107.12")
+E       AssertionError: assert Decimal('107.10') == Decimal('107.12')
+@@------------------------------ Captured stdout call ------------------------------
+@@three_lines.json: expected total 107.12 was recorded with the 2026 tax table, with the 2027 table it is 107.10
+=========================== short test summary info ============================
+FAILED tests/billing/test_invoice.py::test_invoice_total_three_lines
+1 failed, 11 passed in 1.90s
+##[error]Process completed with exit code 1.

@@ -1,0 +1,12 @@
+# HTTPS in front of the webhook handler. Caddy gets a Let's Encrypt certificate for the domain by itself.
+{$WATCHER_DOMAIN} {
+	handle /webhooks* {
+		reverse_proxy handler:8000
+	}
+	handle /healthz {
+		reverse_proxy handler:8000
+	}
+	handle {
+		respond 404
+	}
+}
