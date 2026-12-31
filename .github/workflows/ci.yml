@@ -1,0 +1,47 @@
+# Runs on every push and pull request: the release check on the whole repo, the tests on two
+# Python versions, and a check that docker-compose.yml is valid. The AWS compose file is checked
+# by tests/test_compose.py (its env files exist only on the server).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read          # read the code; this workflow writes nothing and holds no secrets
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Release check (no private files, no secret-shaped strings)
+        run: python release/check_release.py .     # first, before the tests make caches
+      - name: Install
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements.txt -r requirements-dev.txt
+      - name: Tests
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest -q'
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The local compose file is valid
+        run: |
+          touch .env                     # compose needs the file to exist; no values are used
+          SMEE_URL=https://smee.io/ci docker compose config --quiet

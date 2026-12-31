@@ -1,0 +1,717 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pipeline-watcher:decision-record",
+  "title": "Pipeline watcher decision record",
+  "description": "One line of the append-only decision log. Each CI failure is one episode; each step of the episode is one record.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "record_id",
+    "episode_id",
+    "record_type",
+    "ts",
+    "platform",
+    "repo",
+    "run_id",
+    "job_id",
+    "watcher_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.3.0",
+        "1.4.0"
+      ]
+    },
+    "record_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "episode_id": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "record_type": {
+      "enum": [
+        "detected",
+        "diagnosed",
+        "proposed",
+        "decided",
+        "applied",
+        "outcome",
+        "annotated",
+        "scheduled",
+        "remembered",
+        "notified"
+      ]
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "platform": {
+      "enum": [
+        "github_actions",
+        "gitlab_ci"
+      ]
+    },
+    "repo": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "run_id": {
+      "type": "integer"
+    },
+    "job_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "watcher_version": {
+      "type": "string",
+      "maxLength": 20
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "detected"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "ci_conclusion",
+          "ci_failure_reason",
+          "failing_job",
+          "failing_step",
+          "error_signature",
+          "error_signature_hash",
+          "log_excerpt",
+          "branch",
+          "commit_sha",
+          "trigger",
+          "detection_error"
+        ],
+        "properties": {
+          "ci_conclusion": {
+            "enum": [
+              "failure",
+              "timed_out"
+            ]
+          },
+          "ci_failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "failing_job": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "failing_step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "error_signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "error_signature_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "log_excerpt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "trigger": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "detection_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "novelty": {
+            "enum": [
+              "new",
+              "known",
+              "unknown"
+            ]
+          },
+          "prior_episodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_seen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "matched_episodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "maxItems": 5
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "diagnosed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "diagnosis_source",
+          "category",
+          "cause_summary",
+          "confidence",
+          "novelty",
+          "model",
+          "prompt_version",
+          "turns",
+          "tool_calls",
+          "tool_errors",
+          "input_tokens",
+          "output_tokens",
+          "latency_ms"
+        ],
+        "properties": {
+          "diagnosis_source": {
+            "enum": [
+              "report_tool",
+              "missing",
+              "agent_error"
+            ]
+          },
+          "category": {
+            "enum": [
+              "code_bug",
+              "test_failure",
+              "flaky_or_timing",
+              "infrastructure",
+              "dependency",
+              "configuration",
+              "unknown"
+            ]
+          },
+          "cause_summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "novelty": {
+            "enum": [
+              "new",
+              "known",
+              "unknown"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tool_calls": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tool_errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "memory_shown": {
+            "type": "boolean"
+          },
+          "confidence_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "tool_sequence": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "proposed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "action",
+          "action_detail",
+          "autonomy_mode",
+          "policy_rule",
+          "requires_approval",
+          "sent_at"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "fix",
+              "retry",
+              "ignore",
+              "escalate"
+            ]
+          },
+          "action_detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "autonomy_mode": {
+            "enum": [
+              "notify_only",
+              "approval_required",
+              "autonomous"
+            ]
+          },
+          "policy_rule": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "decided"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "decision",
+          "response_seconds",
+          "edited_action",
+          "edited_detail",
+          "reason",
+          "decided_by"
+        ],
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected",
+              "edited",
+              "no_response",
+              "not_required"
+            ]
+          },
+          "response_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "edited_action": {
+            "enum": [
+              "fix",
+              "retry",
+              "ignore",
+              "escalate",
+              null
+            ]
+          },
+          "edited_detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "decided_by": {
+            "enum": [
+              "maintainer",
+              "policy"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "applied"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "applied",
+          "action_taken",
+          "applied_by",
+          "new_run_id",
+          "error"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "action_taken": {
+            "enum": [
+              "retry",
+              "none"
+            ]
+          },
+          "applied_by": {
+            "enum": [
+              "agent",
+              "human"
+            ]
+          },
+          "new_run_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "outcome"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result",
+          "observed_run_id",
+          "failing_jobs_before",
+          "failing_jobs_after",
+          "seconds_to_resolution"
+        ],
+        "properties": {
+          "result": {
+            "enum": [
+              "passed",
+              "failed_again",
+              "worse",
+              "not_observed"
+            ]
+          },
+          "observed_run_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "failing_jobs_before": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "failing_jobs_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "seconds_to_resolution": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "annotated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason",
+          "refers_to"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "refers_to": {
+            "enum": [
+              "decided",
+              "outcome"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "scheduled"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "purpose",
+          "due_at",
+          "set_by",
+          "note",
+          "attempt"
+        ],
+        "properties": {
+          "purpose": {
+            "enum": [
+              "check_outcome",
+              "agent_follow_up"
+            ]
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "set_by": {
+            "enum": [
+              "policy",
+              "agent"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "remembered"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "note_path",
+          "write_mode",
+          "chars_written",
+          "note_summary"
+        ],
+        "properties": {
+          "note_path": {
+            "type": "string",
+            "pattern": "^(notes|progress)/[a-z0-9][a-z0-9_-]{0,60}\\.md$"
+          },
+          "write_mode": {
+            "enum": [
+              "replace",
+              "append"
+            ]
+          },
+          "chars_written": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note_summary": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "notified"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "channel",
+          "message_kind",
+          "delivered",
+          "sent_at",
+          "attempts",
+          "error"
+        ],
+        "properties": {
+          "channel": {
+            "enum": [
+              "telegram"
+            ]
+          },
+          "message_kind": {
+            "enum": [
+              "alert",
+              "follow_up"
+            ]
+          },
+          "delivered": {
+            "type": "boolean"
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

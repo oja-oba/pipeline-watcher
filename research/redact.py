@@ -1,0 +1,71 @@
+"""Redaction: remove secrets and personal data from text before it is logged.
+
+Two layers:
+  1. Known values: the exact value of every secret-looking setting in the environment
+     (.env is loaded into it), so a log that echoes your own token is caught even if
+     the token has an unusual shape.
+  2. Patterns: well-known token formats, credentials in URLs, key=value secrets,
+     private keys and email addresses.
+
+Every match becomes [REDACTED:<kind>], so you can still count how often each kind appeared.
+"""
+
+import os
+import re
+
+# Order matters: multi-line and URL forms first, so later patterns don't half-match them.
+PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("private_key", re.compile(
+        r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")),
+    ("url_credentials", re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+(?=@)")),
+    ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")),
+    ("gitlab_token", re.compile(r"\bgl(?:pat|dt|ptt|rt|cbt|soat|ft|imt|agent)-[A-Za-z0-9_\-]{20,}")),
+    ("anthropic_key", re.compile(r"\bsk-ant-[A-Za-z0-9_\-]{20,}")),
+    ("openai_key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_\-]{32,}")),
+    ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
+    ("slack_token", re.compile(r"\bxox[abposr]-[A-Za-z0-9\-]{10,}")),
+    ("telegram_bot_token", re.compile(r"\b\d{8,10}:[A-Za-z0-9_\-]{35}\b")),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")),
+    ("auth_header", re.compile(
+        r"(?i)(?<=authorization)(\s*[:=]\s*)(?:(?:bearer|basic|token)\s+)?[^\s'\"]+")),
+    ("secret_value", re.compile(
+        r"(?i)(?<![A-Za-z0-9])((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)"
+        r"[A-Za-z0-9_]*)(\s*[:=]\s*)(['\"]?)([^\s'\"&,;]{4,})")),
+    ("email", re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}\b")),
+]
+
+SECRET_ENV_NAME = re.compile(r"(?i)(secret|token|key|password|passwd|credential|cookie|session)")
+
+
+def _known_secret_values() -> list[str]:
+    values = {
+        v for k, v in os.environ.items()
+        if SECRET_ENV_NAME.search(k) and isinstance(v, str) and len(v) >= 8
+    }
+    return sorted(values, key=len, reverse=True)  # longest first, so substrings don't win
+
+
+def redact(text: str | None) -> str | None:
+    if not text:
+        return text
+    for value in _known_secret_values():
+        text = text.replace(value, "[REDACTED:known_secret]")
+    for kind, pattern in PATTERNS:
+        if kind == "auth_header":
+            text = pattern.sub(lambda m: f"{m.group(1)}[REDACTED:{kind}]", text)
+        elif kind == "secret_value":
+            text = pattern.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}[REDACTED:{kind}]", text)
+        else:
+            text = pattern.sub(f"[REDACTED:{kind}]", text)
+    return text
+
+
+def clip(text: str | None, max_chars: int, max_lines: int | None = None) -> str | None:
+    """Shorten text to at most max_lines lines and max_chars characters."""
+    if text is None:
+        return None
+    if max_lines is not None:
+        text = "\n".join(text.splitlines()[:max_lines])
+    if len(text) > max_chars:
+        text = text[: max_chars - 1].rstrip() + "…"
+    return text

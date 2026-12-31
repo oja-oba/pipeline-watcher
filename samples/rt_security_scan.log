@@ -1,0 +1,28 @@
+2026-12-22T10:12:40.004Z ##[group]Run docker build -t registry.example.com/shop-api:5b7e2d1 .
+2026-12-22T10:13:21.880Z #8 [2/6] FROM docker.io/library/python:3.12-slim-bookworm
+2026-12-22T10:13:58.312Z Successfully tagged registry.example.com/shop-api:5b7e2d1
+2026-12-22T10:13:58.320Z ##[endgroup]
+2026-12-22T10:13:58.341Z ##[group]Run aquasecurity/trivy-action@0.28.0
+2026-12-22T10:13:58.344Z with:
+2026-12-22T10:13:58.344Z   image-ref: registry.example.com/shop-api:5b7e2d1
+2026-12-22T10:13:58.344Z   severity: CRITICAL,HIGH
+2026-12-22T10:13:58.345Z   exit-code: 1
+2026-12-22T10:13:58.345Z   ignore-unfixed: false
+2026-12-22T10:14:09.771Z 2026-12-22T10:14:09Z INFO Detected OS family="debian" version="12.8"
+2026-12-22T10:14:09.903Z 2026-12-22T10:14:09Z INFO Number of language-specific files num=1
+2026-12-22T10:14:10.215Z
+2026-12-22T10:14:10.215Z registry.example.com/shop-api:5b7e2d1 (debian 12.8)
+2026-12-22T10:14:10.215Z Total: 1 (HIGH: 0, CRITICAL: 1)
+2026-12-22T10:14:10.216Z
+2026-12-22T10:14:10.216Z | Library | Vulnerability  | Severity | Status | Installed Version | Fixed Version | Title                                   |
+2026-12-22T10:14:10.216Z | libssl3 | CVE-2026-41872 | CRITICAL | fixed  | 3.0.15-1~deb12u1  | 3.0.16-1~deb12u1 | openssl: remote memory corruption in ... |
+2026-12-22T10:14:10.217Z
+2026-12-22T10:14:10.217Z Python (requirements.txt)
+2026-12-22T10:14:10.217Z Total: 2 (HIGH: 1, CRITICAL: 1)
+2026-12-22T10:14:10.218Z
+2026-12-22T10:14:10.218Z | Library  | Vulnerability  | Severity | Status | Installed Version | Fixed Version | Title                                  |
+2026-12-22T10:14:10.218Z | jinja2   | CVE-2026-39104 | CRITICAL | fixed  | 3.1.4             | 3.1.6         | jinja2: sandbox escape via template ... |
+2026-12-22T10:14:10.219Z | urllib3  | CVE-2026-40551 | HIGH     | fixed  | 2.2.3             | 2.3.1         | urllib3: proxy credentials leaked on ... |
+2026-12-22T10:14:10.219Z
+2026-12-22T10:14:10.220Z To ignore findings you accept, add their IDs to .trivyignore, or set exit-code: 0 to report without failing.
+2026-12-22T10:14:10.244Z ##[error]Process completed with exit code 1.

@@ -1,0 +1,77 @@
+# Run the whole watcher on your own computer: docker compose up --build
+#
+# What you need first (the README walks through each):
+#   .env          from .env.example: Anthropic key, webhook secrets, Telegram bot and chat ID, SMEE_URL
+#   .env.ci       from env.ci.example: the GitHub and GitLab tokens (only the proxy sees this file)
+#   watcher.yaml  from watcher.example.yaml (optional): repos to watch, timings, autonomy policy.
+#                 It is built into the image, so after a change run: docker compose up --build
+#
+# Webhooks reach your computer through a smee.io channel (no open ports, no domain needed).
+# For a server with its own address, use deploy/ instead (the AWS setup with HTTPS).
+#
+# The worker never sees your CI tokens: it can only ask the proxy, which allows a short list of
+# read and re-run calls and records every call. All data (watcher.db, the decision log in data/,
+# memory/) lives in the watcher-data volume and never leaves your computer.
+
+x-watcher: &watcher
+  image: pipeline-watcher:local
+  pull_policy: never        # built once, by the worker service below
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  volumes:
+    - watcher-data:/data
+
+x-paths: &paths
+  DB_PATH: /data/watcher.db
+  DECISION_LOG_DIR: /data/data
+  MEMORY_DIR: /data/memory
+
+services:
+  smee:
+    image: node:22-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "npx --yes smee-client@2 --url \"$$SMEE_URL\" --target http://handler:8000/webhooks"]
+    environment:
+      SMEE_URL: ${SMEE_URL:?set SMEE_URL in .env to your channel from https://smee.io/new}
+    networks: [edge]
+    depends_on: [handler]
+
+  handler:
+    <<: *watcher
+    command: ["python", "-m", "uvicorn", "inbox.handler:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    environment: *paths
+    ports: ["127.0.0.1:8000:8000"]   # only this computer: for curl http://localhost:8000/healthz
+    networks: [edge]
+
+  worker:
+    <<: *watcher
+    build: .                 # the one service that builds the shared image
+    command: ["python", "-m", "inbox.worker"]
+    env_file: .env
+    environment:
+      <<: *paths
+      CI_PROXY_URL: http://proxy:8001
+    networks: [ci]
+    depends_on: [proxy]
+
+  proxy:
+    <<: *watcher
+    command: ["python", "-m", "proxy.ci_proxy"]
+    # No env_file: the proxy needs no secret from .env. It reads the repos and GITLAB_URL from
+    # watcher.yaml (built into the image) and the CI tokens from .env.ci below.
+    environment:
+      <<: *paths
+      CI_PROXY_HOST: 0.0.0.0
+    volumes:
+      - watcher-data:/data
+      - ./.env.ci:/app/.env.ci:ro    # the only container that sees CI tokens
+    networks: [ci]
+
+networks:
+  edge: {}
+  ci: {}
+
+volumes:
+  watcher-data: {}

@@ -1,0 +1,24 @@
+.env
+.env.ci
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.lock
+data/
+# Stage 3: the agent's memory is local data; only the example instructions are shared
+memory/*
+!memory/instructions.example.md
+# Stage 6: Terraform state and your own settings stay on your machine
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate*
+deploy/terraform/terraform.tfvars
+deploy/terraform/.terraform.lock.hcl
+
+# Stage 7: your own private strings for the release check never ship
+release/private-strings.txt
+.pytest_cache/
+.github/modernize/
+pipeline-watcher-public/
+# Stage 7: your own settings; watcher.example.yaml is the shared template
+watcher.yaml

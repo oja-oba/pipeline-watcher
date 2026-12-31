@@ -1,0 +1,5 @@
+##[group]Run ./scripts/verify-artifact.sh shop-api
+Downloading shop-api-5.0.1.tar.gz from https://artifacts.example.com
+Verifying signature with the release key
+ERROR: signature check failed for shop-api-5.0.1.tar.gz: digest does not match
+##[error]Process completed with exit code 1.

@@ -1,0 +1,22 @@
+2026-12-22T11:05:17.410Z ##[group]Run actions/checkout@v4
+2026-12-22T11:05:18.022Z HEAD is now at a91f0c3 feat: add order export endpoint (#318)
+2026-12-22T11:05:18.051Z ##[endgroup]
+2026-12-22T11:05:18.070Z ##[group]Run pip install ruff==0.8.4
+2026-12-22T11:05:20.915Z Successfully installed ruff-0.8.4
+2026-12-22T11:05:20.918Z ##[endgroup]
+2026-12-22T11:05:20.940Z ##[group]Run ruff check .
+2026-12-22T11:05:21.311Z app/export/orders.py:3:1: F401 [*] `json` imported but unused
+2026-12-22T11:05:21.311Z app/export/orders.py:4:1: F401 [*] `typing.Optional` imported but unused
+2026-12-22T11:05:21.312Z app/export/orders.py:27:89: E501 Line too long (112 > 88)
+2026-12-22T11:05:21.312Z app/export/orders.py:41:89: E501 Line too long (104 > 88)
+2026-12-22T11:05:21.313Z app/export/orders.py:58:5: F841 Local variable `total` is assigned to but never used
+2026-12-22T11:05:21.313Z app/export/orders.py:63:12: E711 Comparison to `None` should be `cond is None`
+2026-12-22T11:05:21.314Z app/export/orders.py:71:9: B006 Do not use mutable data structures for argument defaults
+2026-12-22T11:05:21.314Z app/export/orders.py:88:5: S608 Possible SQL injection vector through string-based query construction
+2026-12-22T11:05:21.315Z app/export/csv_writer.py:2:1: F401 [*] `os` imported but unused
+2026-12-22T11:05:21.315Z app/export/csv_writer.py:19:89: E501 Line too long (97 > 88)
+2026-12-22T11:05:21.316Z app/export/csv_writer.py:33:1: I001 [*] Import block is un-sorted or un-formatted
+2026-12-22T11:05:21.316Z Found 11 errors.
+2026-12-22T11:05:21.317Z [*] 4 fixable with the `--fix` option.
+2026-12-22T11:05:21.317Z No errors would be reported with `ruff check . --exit-zero`, or with these rules removed from [tool.ruff.lint] select.
+2026-12-22T11:05:21.339Z ##[error]Process completed with exit code 1.
