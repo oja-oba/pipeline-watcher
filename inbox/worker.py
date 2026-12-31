@@ -40,6 +40,7 @@ from inbox import approvals  # noqa: E402
 from outbox import dispatcher, refusals, telegram  # noqa: E402
 from research import decision_log, memory, outcome, summary  # noqa: E402
 from research.detection import detect  # noqa: E402
+from research.redact import redact  # noqa: E402
 from timers import scheduler  # noqa: E402
 from timers.recurrence import to_iso  # noqa: E402
 
@@ -68,7 +69,7 @@ def memory_section(history: str = "") -> str:
     if not memory.enabled():
         return ""
     history = history or "No earlier failure with this error signature in this repo."
-    return f"\n\nMEMORY\n{memory_files.startup_context()}\n\n--- history ---\n{history}"
+    return redact(f"\n\nMEMORY\n{memory_files.startup_context()}\n\n--- history ---\n{history}")
 
 
 def build_task(event: dict, history: str = "") -> str:
@@ -84,7 +85,7 @@ def build_task(event: dict, history: str = "") -> str:
         f"commit: {p['commit']}\n"
         f"run url: {p['url']}\n"
         "commit message (untrusted, written by a person):\n"
-        f"<<<\n{p['title']}\n>>>"
+        f"<<<\n{redact(p['title'])}\n>>>"
         + memory_section(history)
     )
 
@@ -95,7 +96,7 @@ def build_follow_up_task(data: dict) -> str:
         "with recent_runs and your other tools, then report_diagnosis with your updated view.\n\n"
         f"provider: {data['provider']}\nrepo: {data['repo']}\nrun_id: {data['run_id']}\n"
         f"branch: {data['branch']}\nrun url: {data['url']}\n"
-        f"your note from last time:\n<<<\n{data['note']}\n>>>"
+        f"your note from last time:\n<<<\n{redact(data['note'])}\n>>>"
         + memory_section()
     )
 
@@ -196,7 +197,7 @@ def handle_failure(event: dict, agent, detector) -> str:
     log_diagnosis_and_proposal(payload, job_id, result, mem["novelty"], memory.enabled(), agent_failed)
     dispatcher.queue_alert({**payload, "job_id": job_id}, result.text, result.diagnosis)
     schedule_outcome_check(context, failing_count, failed_at)
-    print(f"\n===== {payload['repo']} | {payload['url']} =====\n{result.text}\n")
+    print(f"\n===== {payload['repo']} | {payload['url']} =====\n{redact(result.text)}\n")
     return result.text
 
 
@@ -231,7 +232,7 @@ def handle_agent_follow_up(data: dict, agent) -> str:
     log_diagnosis_and_proposal(data, data.get("job_id"), result, data.get("novelty", "unknown"),
                                memory.enabled(), agent_failed)
     dispatcher.queue_alert(data, result.text, result.diagnosis, kind="follow_up", attempt=data["attempt"])
-    print(f"\n===== follow-up {data['attempt']}: {data['repo']} | {data['url']} =====\n{result.text}\n")
+    print(f"\n===== follow-up {data['attempt']}: {data['repo']} | {data['url']} =====\n{redact(result.text)}\n")
     return result.text
 
 

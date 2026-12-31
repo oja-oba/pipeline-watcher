@@ -1,5 +1,6 @@
 """Stage 7: python -m watcher doctor checks a setup without printing secrets or changing anything."""
 
+import io
 import urllib.error
 
 import pytest
@@ -55,6 +56,13 @@ def test_missing_values_are_named_and_nothing_is_sent(good_env, monkeypatch, cap
     assert good_env["sent"] == []
 
 
+def test_group_chat_id_fails_clearly(good_env, monkeypatch, capsys):
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "-100123456789")
+    assert doctor_cli.main(["watcher", "doctor", "--no-send"]) == 1
+    out = capsys.readouterr().out
+    assert "TELEGRAM_CHAT_ID must be a positive private-chat user ID" in out
+
+
 def test_a_ci_token_in_this_process_fails(good_env, monkeypatch, capsys):
     monkeypatch.setenv("GITHUB_TOKEN", SECRET)
     assert doctor_cli.main(["watcher", "doctor"]) == 1
@@ -82,3 +90,12 @@ def test_python_outside_a_virtual_environment_fails(good_env, monkeypatch, capsy
     monkeypatch.setattr(doctor_cli.sys, "prefix", doctor_cli.sys.base_prefix)
     assert doctor_cli.main(["watcher", "doctor"]) == 1
     assert "conda deactivate" in capsys.readouterr().out
+
+
+def test_a_repo_missing_from_the_proxys_list_says_how_to_fix_it(good_env, monkeypatch, capsys):
+    def refused(*a, **k):
+        raise urllib.error.HTTPError("http://proxy", 403, "Forbidden", {},
+                                     io.BytesIO(b"repo 'acme/shop-ci' is not on the allowlist"))
+    monkeypatch.setattr(proxy_client, "request", refused)
+    assert doctor_cli.main(["watcher", "doctor", "--no-send"]) == 1
+    assert "watcher.yaml" in capsys.readouterr().out

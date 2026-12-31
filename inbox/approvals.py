@@ -67,11 +67,15 @@ def _trim(update: dict, now: datetime | None) -> dict | None:
         message = cq.get("message") or {}
         if str((message.get("chat") or {}).get("id")) != telegram.chat_id():
             return None
+        if str((cq.get("from") or {}).get("id")) != telegram.chat_id():
+            return None
         return {"type": "tap", "callback_id": cq["id"], "data": cq.get("data", ""),
                 "message_id": message.get("message_id"), "received_at": received_at}
     if "message" in update:
         message = update["message"]
         if str((message.get("chat") or {}).get("id")) != telegram.chat_id():
+            return None
+        if str((message.get("from") or {}).get("id")) != telegram.chat_id():
             return None
         reply_to = (message.get("reply_to_message") or {}).get("message_id")
         return {"type": "message", "text": message.get("text", ""), "reply_to": reply_to,

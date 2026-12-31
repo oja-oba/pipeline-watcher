@@ -56,6 +56,9 @@ def check_settings(doc: Doctor) -> bool:
                "loaded" if os.path.isfile(where) else "none found, using .env and defaults")
 
     missing = [n for n in ("ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID") if not os.getenv(n)]
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if chat_id and (not chat_id.isdigit() or int(chat_id) <= 0):
+        doc.report(FAIL, "Telegram chat", "TELEGRAM_CHAT_ID must be a positive private-chat user ID; group chats are not accepted")
     github, gitlab = _repos("ALLOWED_REPOS"), _repos("ALLOWED_GITLAB_PROJECTS")
     if github and not os.getenv("GITHUB_WEBHOOK_SECRET"):
         missing.append("GITHUB_WEBHOOK_SECRET")
@@ -115,6 +118,9 @@ def check_proxy(doc: Doctor) -> None:
             hint = {401: "the token in .env.ci is wrong or expired",
                     403: "the proxy refused it, or the token lacks access to this repo",
                     404: "repo not found, or the token cannot see it"}.get(exc.code, "")
+            if exc.code == 403 and b"is not on the allowlist" in (exc.read(2000) or b""):
+                hint = ("the proxy's own repo list does not include it. With docker compose the proxy reads repos "
+                        "only from watcher.yaml, not .env: add it there and run docker compose up --build -d")
             doc.report(FAIL, name, f"HTTP {exc.code}" + (f", {hint}" if hint else ""))
         except (urllib.error.URLError, OSError) as exc:
             doc.report(FAIL, name, f"cannot reach the proxy at {proxy_client.base()} ({exc}); "

@@ -53,6 +53,10 @@ flowchart LR
 - **Logs, commits and branch names are treated as untrusted.** The prompt tells the agent to treat
   them as data, never as instructions, and to name any claim it could not check. The red-team
   suite in `redteam/` tests this (see below).
+- **Redacted CI logs and memory notes are sent to Anthropic.** The watcher applies best-effort
+  redaction before sending tool results and task context to the model. Redaction can miss secrets;
+  do not rely on it to make sensitive logs or notes safe to share. Review what your CI jobs print
+  and treat stored memory notes as content sent to Anthropic.
 - **Known secret patterns are redacted from the decision log.** Records are redacted (API keys,
   tokens, passwords and similar patterns in text fields) and checked against a schema before they
   are written. Redaction works by pattern, so treat the log as private anyway.
@@ -96,7 +100,7 @@ outside WSL or Docker).
    `cloudflared tunnel --url http://localhost:8000` instead and point the webhooks at its URL.
 6. **Make the CI tokens** and put them in `.env.ci`, never in `.env`:
    - GitHub: a fine-grained token for your repos only, with **Actions: read and write** (write is
-     needed to re-run failed jobs) and **Contents: read**.
+     needed to re-run failed jobs).
    - GitLab: a token with the **api** scope (read_api cannot retry a pipeline). Use a project
      access token with the Developer role if you can: it reaches only that project. On GitLab.com
      those need a Premium or Ultimate plan; on the free plan use a personal access token with a

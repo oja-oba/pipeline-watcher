@@ -3,15 +3,17 @@
 # What you need first (the README walks through each):
 #   .env          from .env.example: Anthropic key, webhook secrets, Telegram bot and chat ID, SMEE_URL
 #   .env.ci       from env.ci.example: the GitHub and GitLab tokens (only the proxy sees this file)
-#   watcher.yaml  from watcher.example.yaml (optional): repos to watch, timings, autonomy policy.
+#   watcher.yaml  from watcher.example.yaml: repos to watch, timings, autonomy policy. Needed here even if
+#                 your repos are in .env: the proxy cannot see .env, and refuses every repo without it.
 #                 It is built into the image, so after a change run: docker compose up --build
 #
 # Webhooks reach your computer through a smee.io channel (no open ports, no domain needed).
 # For a server with its own address, use deploy/ instead (the AWS setup with HTTPS).
 #
 # The worker never sees your CI tokens: it can only ask the proxy, which allows a short list of
-# read and re-run calls and records every call. All data (watcher.db, the decision log in data/,
-# memory/) lives in the watcher-data volume and never leaves your computer.
+# read and re-run calls and records every call. The database, decision log and memory files live
+# in watcher-data. Redacted CI log excerpts and memory notes are sent to Anthropic; redaction can
+# miss secrets, so do not treat it as a safe-sharing boundary.
 
 x-watcher: &watcher
   image: pipeline-watcher:local

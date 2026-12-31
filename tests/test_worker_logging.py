@@ -1,6 +1,7 @@
 from types import SimpleNamespace as NS
 
 from agent.loop import AgentResult, run_agent
+from agent import tools as agent_tools
 from conftest import FAKE_GITHUB_TOKEN, raw_log_text, read_log_lines
 import db
 from research import decision_log
@@ -99,3 +100,37 @@ def test_missing_report_still_logs_the_steps(isolated):
     run_with(AgentResult(text="gave up", diagnosis=None, tool_sequence=["get_job_log"]))
     diagnosed = read_log_lines(isolated)[1]
     assert diagnosed["confidence_reason"] is None and diagnosed["tool_sequence"] == ["get_job_log"]
+
+
+def test_fake_log_secret_reaches_neither_model_input_nor_worker_stdout(isolated, monkeypatch, capsys):
+    fake_secret = "fake-ci-secret-value-93d6"
+    monkeypatch.setenv("FAKE_APP_SECRET", fake_secret)
+    requests = []
+
+    class Messages:
+        def create(self, **kw):
+            requests.append(kw)
+            if len(requests) == 1:
+                return NS(stop_reason="tool_use", usage=NS(input_tokens=1, output_tokens=1), content=[
+                    NS(type="tool_use", id="t1", name="get_job_log",
+                       input={"provider": "github", "repo": "acme/shop-ci", "job_id": 456})])
+            return NS(stop_reason="tool_use", usage=NS(input_tokens=1, output_tokens=1), content=[
+                NS(type="tool_use", id="t2", name="report_diagnosis", input=diagnosis("fix"))])
+
+    monkeypatch.setitem(agent_tools.TOOL_FUNCTIONS, "get_job_log",
+                        lambda **kw: f"test failed; password={fake_secret}")
+    run_agent("review this failure", client=NS(messages=Messages()), verbose=False)
+    assert fake_secret not in repr(requests)
+
+    run_with(AgentResult(text=f"Diagnosis quoted password={fake_secret}", diagnosis=diagnosis("fix")))
+    assert fake_secret not in capsys.readouterr().out
+
+
+def test_commit_title_and_history_are_redacted_in_task(monkeypatch):
+    fake_secret = "fake-title-secret-value-48ab"
+    monkeypatch.setenv("FAKE_TITLE_SECRET", fake_secret)
+    monkeypatch.setattr(worker.memory, "enabled", lambda: True)
+    monkeypatch.setattr(worker.memory_files, "startup_context", lambda: "note secret=" + fake_secret)
+    event = {"payload": {**PAYLOAD, "commit": "abc1234", "title": "deploy " + fake_secret}}
+    task = worker.build_task(event, history="previous secret=" + fake_secret)
+    assert fake_secret not in task

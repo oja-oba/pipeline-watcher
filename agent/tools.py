@@ -15,6 +15,7 @@ import db
 from agent import memory_files
 from ci import github, gitlab
 from research import decision_log, memory
+from research.redact import redact
 from timers.recurrence import to_iso
 
 # Set by the worker while it handles one failure, so tools like set_follow_up know which
@@ -290,6 +291,7 @@ def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
         return f"ERROR: unknown tool {name}", True
     try:
         result = func(**tool_input)
-        return result, result.startswith("ERROR:")
+        result_text = result if isinstance(result, str) else str(result)
+        return redact(result_text), result_text.startswith("ERROR:")
     except Exception as exc:  # report errors to the model instead of crashing the loop
-        return f"ERROR: {type(exc).__name__}: {exc}", True
+        return redact(f"ERROR: {type(exc).__name__}: {exc}"), True
